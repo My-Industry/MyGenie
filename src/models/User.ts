@@ -1,0 +1,17 @@
+import { model, models, Schema, type InferSchemaType, type Model } from "mongoose";
+
+const userSchema = new Schema(
+  {
+    username: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true, select: false },
+    fullName: { type: String, default: "", trim: true },
+    profileImage: { type: String, default: null },
+    bio: { type: String, default: "" },
+  },
+  { timestamps: true },
+);
+userSchema.index({ profileImage: 1 });
+
+export type UserDoc = InferSchemaType<typeof userSchema>;
+export const User: Model<UserDoc> = (models.User as Model<UserDoc>) || model<UserDoc>("User", userSchema);

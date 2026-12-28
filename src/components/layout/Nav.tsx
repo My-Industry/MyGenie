@@ -1,0 +1,38 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const ITEMS = [
+  { href: "/home", label: "Home", icon: "M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" },
+  { href: "/explore", label: "Explore", icon: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" },
+  { href: "/create-wish", label: "Create", icon: "M12 5v14M5 12h14" },
+  { href: "/following", label: "Following", icon: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c2.5.8 4 3 4 6" },
+  { href: "/profile", label: "Profile", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 4-6 8-6s8 1.5 8 6" },
+];
+
+/** Bottom bar on phones, sidebar from the md breakpoint. */
+export function Nav() {
+  const path = usePathname();
+  return (
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-56 md:border-t-0 md:border-r">
+      <Link href="/" className="hidden px-6 py-5 text-xl font-bold text-brand-700 md:block">MyGenie</Link>
+      <ul className="flex justify-around md:flex-col md:gap-1 md:px-3">
+        {ITEMS.map((item) => {
+          const active = path === item.href;
+          return (
+            <li key={item.href} className="flex-1 md:flex-none">
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium md:flex-row md:gap-3 md:rounded-lg md:px-3 md:text-sm ${active ? "text-brand-700 md:bg-brand-50" : "text-slate-500 hover:text-slate-900"}`}
+              >
+                <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

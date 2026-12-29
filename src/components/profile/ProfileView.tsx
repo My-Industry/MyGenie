@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/common/Avatar";
 import { Empty } from "@/components/common/Empty";
-import { LogoutButton } from "@/components/common/LogoutButton";
 import { WishList } from "@/components/feed/WishList";
 import type { Page, Profile, WishDTO } from "@/types";
 import { FollowButton } from "./FollowButton";
@@ -35,7 +34,7 @@ export function ProfileView({ profile, wishes, signedIn }: { profile: Profile; w
           {profile.isSelf ? (
             <>
               <Link href="/profile/edit" className="btn-secondary">Edit profile</Link>
-              <LogoutButton />
+              <Link href="/settings" className="btn-secondary md:hidden">Settings</Link>
             </>
           ) : (
             <FollowButton userId={profile.id} initial={profile.isFollowing} signedIn={signedIn} />

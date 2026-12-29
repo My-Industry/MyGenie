@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Nav } from "@/components/layout/Nav";
+import { UsageTracker } from "@/components/settings/UsageTracker";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <Nav />
+        <UsageTracker />
         {/* The wrapper reserves the sidebar, so pages are centred in the space beside it. */}
         <div className="md:pl-56">
           <main className="mx-auto w-full max-w-[38rem] px-4 pt-4 pb-24 md:pt-8 md:pb-8">{children}</main>

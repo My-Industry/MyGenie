@@ -15,7 +15,6 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     items: [
       { title: "Edit profile and password", icon: "person-circle-outline", href: "/edit-profile" },
       { title: "Your activity", icon: "stats-chart-outline", href: "/settings/activity" },
-      { title: "Notifications", icon: "notifications-outline", href: "/settings/notifications" },
       { title: "Time management", icon: "time-outline", href: "/settings/time" },
     ],
   },

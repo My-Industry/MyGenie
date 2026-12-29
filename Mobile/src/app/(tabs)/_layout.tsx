@@ -10,6 +10,7 @@ const TABS: { name: string; title: string; icon: ComponentProps<typeof Ionicons>
   { name: "index", title: "Home", icon: "home-outline" },
   { name: "explore", title: "Explore", icon: "search-outline" },
   { name: "create", title: "Create", icon: "add-circle-outline" },
+  { name: "notifications", title: "Notifications", icon: "notifications-outline" },
   { name: "connections", title: "Following", icon: "people-outline" },
   { name: "profile", title: "Profile", icon: "person-outline" },
 ];

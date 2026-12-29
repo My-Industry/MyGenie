@@ -50,7 +50,6 @@ function Navigator() {
         <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />
         <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
         <Stack.Screen name="settings/activity" options={{ title: "Your activity" }} />
-        <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
         <Stack.Screen name="settings/time" options={{ title: "Time management" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

@@ -1,7 +1,4 @@
 // Exercises the real route handlers against a real (temporary) MongoDB.
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { NextRequest } from "next/server";
@@ -24,19 +21,15 @@ import * as wishById from "@/app/api/wishes/[id]/route";
 import * as wishes from "@/app/api/wishes/route";
 
 let mongo: MongoMemoryServer;
-let uploadDir: string;
 
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
-  uploadDir = await mkdtemp(path.join(os.tmpdir(), "mygenie-test-"));
   process.env.MONGODB_URI = mongo.getUri("test");
-  process.env.UPLOAD_DIR = uploadDir;
 });
 
 afterAll(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
-  await rm(uploadDir, { recursive: true, force: true });
 });
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<Response>;
@@ -154,6 +147,32 @@ describe("authentication", () => {
   });
 });
 
+describe("mobile token sessions", () => {
+  const credentials = { identifier: "carol", password: PASSWORD };
+  const mobile = { "x-client": "mobile" };
+  const whoAmI = (token: string) => call(me.GET, "GET", { headers: { authorization: `Bearer ${token}` } });
+
+  it("returns a token instead of a cookie, and revokes it on logout", async () => {
+    const r = await call(login.POST, "POST", { body: credentials, headers: mobile });
+    expect(r.status).toBe(200);
+    expect(r.cookie).toBeUndefined();
+    expect((await whoAmI(r.json.token)).json.user.username).toBe("carol");
+
+    await call(logout.POST, "POST", { headers: { authorization: `Bearer ${r.json.token}` } });
+    expect((await whoAmI(r.json.token)).status).toBe(401);
+  });
+
+  it("never puts the token in a response to a browser", async () => {
+    const r = await call(login.POST, "POST", {
+      body: credentials,
+      headers: { ...mobile, origin: "http://localhost" },
+    });
+    expect(r.status).toBe(200);
+    expect(r.json.token).toBeUndefined();
+    expect(r.cookie).toContain("mg_session=");
+  });
+});
+
 describe("wishes, following and privacy", () => {
   it("creates wishes of each visibility", async () => {
     for (const visibility of ["public", "followers", "private"] as const) {
@@ -179,6 +198,13 @@ describe("wishes, following and privacy", () => {
       const p = await call(profile.GET, "GET", { cookie: who?.cookie, params: { user: "alice" } });
       expect(p.json.profile.wishesCount).toBe(1);
       expect(JSON.stringify(p.json)).not.toContain("example.com");
+    }
+  });
+
+  it("leaves the viewer out of people search", async () => {
+    for (const query of ["", "?q=bob"]) {
+      const r = await call(search.GET, "GET", { cookie: bob.cookie, query });
+      expect(r.json.items.map((u: { username: string }) => u.username)).not.toContain("bob");
     }
   });
 

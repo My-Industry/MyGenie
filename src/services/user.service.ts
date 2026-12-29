@@ -128,8 +128,10 @@ export async function searchUsers(query: string, viewerId: string | null): Promi
   const q = query.trim().toLowerCase().replace(/^@/, "");
   // Usernames are [a-z0-9_] only, so anything else cannot match and nothing needs escaping.
   if (q && !/^[a-z0-9_]{1,30}$/.test(q)) return [];
+  // People search is for finding others, so the viewer is left out.
+  const others = viewerId ? { _id: { $ne: viewerId } } : {};
   const users = q
-    ? await User.find({ username: { $regex: `^${q}` } }).sort({ username: 1 }).limit(20).lean()
-    : await User.find().sort({ createdAt: -1 }).limit(8).lean();
+    ? await User.find({ ...others, username: { $regex: `^${q}` } }).sort({ username: 1 }).limit(20).lean()
+    : await User.find(others).sort({ createdAt: -1 }).limit(8).lean();
   return decorate(users, viewerId);
 }

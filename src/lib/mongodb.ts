@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Follow } from "@/models/Follow";
 import { RateLimit } from "@/models/RateLimit";
 import { Session } from "@/models/Session";
+import { StoredFile } from "@/models/StoredFile";
 import { Upload } from "@/models/Upload";
 import { User } from "@/models/User";
 import { Wish } from "@/models/Wish";
@@ -13,7 +14,7 @@ async function connect(): Promise<typeof mongoose> {
   if (!uri) throw new Error("MONGODB_URI is not set. See .env.example.");
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000 });
   // Unique indexes are what prevent duplicate users and follows, so wait for them.
-  await Promise.all([User, Follow, Wish, Session, RateLimit, Upload].map((m) => m.init()));
+  await Promise.all([User, Follow, Wish, Session, RateLimit, Upload, StoredFile].map((m) => m.init()));
   return mongoose;
 }
 

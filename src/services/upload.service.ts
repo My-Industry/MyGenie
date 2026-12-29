@@ -7,7 +7,7 @@ import { getFile, putFile, removeFile } from "@/lib/storage";
 import { AppError, notFound } from "@/utils/errors";
 import { LOCAL_IMAGE } from "@/utils/validation";
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // Vercel rejects request bodies over 4.5 MB
 
 /** The type is decided by the file's bytes, never by the client-supplied name or MIME type. */
 function sniff(data: Buffer): { ext: string; mime: string } | null {
@@ -20,7 +20,7 @@ function sniff(data: Buffer): { ext: string; mime: string } | null {
 }
 
 export async function saveImage(ownerId: string, data: Buffer): Promise<string> {
-  if (data.length > MAX_IMAGE_BYTES) throw new AppError(413, "Image must be 5 MB or smaller");
+  if (data.length > MAX_IMAGE_BYTES) throw new AppError(413, "Image must be 4 MB or smaller");
   const type = sniff(data);
   if (!type) throw new AppError(415, "Only JPEG, PNG, WebP and GIF images are supported");
   const name = `${randomBytes(16).toString("hex")}.${type.ext}`;

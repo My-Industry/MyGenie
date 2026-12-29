@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AppError, unauthorized } from "@/utils/errors";
-import { getSessionUserId, SESSION_COOKIE } from "./auth";
+import {
+  createSession, getSessionUserId, SESSION_COOKIE, SESSION_MAX_AGE, sessionCookieOptions,
+} from "./auth";
 import { connectDb } from "./mongodb";
 
 type Context<P> = { params: Promise<P> };
@@ -36,7 +38,23 @@ export function route<P = Record<string, never>>(
   };
 }
 
-export const viewerId = (req: NextRequest) => getSessionUserId(req.cookies.get(SESSION_COOKIE)?.value);
+/** The mobile app sends its token as `Authorization: Bearer`; browsers use the cookie. */
+export const sessionToken = (req: NextRequest) =>
+  req.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1] ?? req.cookies.get(SESSION_COOKIE)?.value;
+
+export const viewerId = (req: NextRequest) => getSessionUserId(sessionToken(req));
+
+/** Signs the user in: a token in the body for the mobile app, an HTTP-only cookie for everyone else. */
+export async function sessionResponse(req: NextRequest, userId: string, body: object, status = 200) {
+  const token = await createSession(userId);
+  // Browsers always send Origin on a POST, so page scripts cannot ask for a readable token.
+  if (!req.headers.get("origin") && req.headers.get("x-client") === "mobile") {
+    return NextResponse.json({ ...body, token }, { status });
+  }
+  const res = NextResponse.json(body, { status });
+  res.cookies.set(SESSION_COOKIE, token, { ...sessionCookieOptions, maxAge: SESSION_MAX_AGE });
+  return res;
+}
 
 export async function requireUserId(req: NextRequest): Promise<string> {
   const id = await viewerId(req);

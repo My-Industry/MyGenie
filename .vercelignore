@@ -1,0 +1,6 @@
+Mobile
+tests
+storage
+.mongo-data
+.env
+.env*.local

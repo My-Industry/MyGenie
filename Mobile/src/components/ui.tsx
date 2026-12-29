@@ -118,14 +118,15 @@ export function Loading({ error, retry }: { error?: string; retry?: () => void }
 }
 
 /** A scrolling screen that keeps inputs above the keyboard. */
-export function Screen({ children, refreshControl }: {
+export function Screen({ children, refreshControl, center }: {
   children: ReactNode;
   refreshControl?: React.ReactElement<RefreshControlProps>;
+  center?: boolean;
 }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "android" ? "padding" : undefined}>
       <ScrollView
-        contentContainerStyle={styles.screen}
+        contentContainerStyle={[styles.screen, center && styles.centerForm]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         refreshControl={refreshControl}
@@ -138,6 +139,7 @@ export function Screen({ children, refreshControl }: {
 
 export const styles = StyleSheet.create({
   screen: { padding: 16, gap: 16 },
+  centerForm: { flexGrow: 1, justifyContent: "center" },
   card: { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 16 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 32 },
   row: { flexDirection: "row", gap: 8, alignItems: "center" },

@@ -1,8 +1,7 @@
-import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { api } from "@/lib/api";
+import { uploadPhoto } from "@/lib/photo";
 import { colors } from "@/lib/theme";
 import { RemoteImage } from "./RemoteImage";
 import { Button, Field, styles } from "./ui";
@@ -24,13 +23,9 @@ export function ImageField({ label, value, onChange, onBusy, allowUrl }: {
       // The system photo picker needs no library permission.
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: "images", allowsEditing: true, quality: 0.7 });
       if (result.canceled) return;
-      const file = new File(result.assets[0].uri);
-      if (file.size > 4 * 1024 * 1024) return setError("Image must be 4 MB or smaller");
       setBusy(true);
       onBusy(true);
-      const form = new FormData();
-      form.append("file", file as unknown as Blob);
-      onChange((await api<{ url: string }>("/api/uploads", "POST", form)).url);
+      onChange(await uploadPhoto(result.assets[0].uri));
     } catch (e) {
       setError((e as Error).message);
     } finally {

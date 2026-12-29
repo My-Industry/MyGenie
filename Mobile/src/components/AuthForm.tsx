@@ -46,10 +46,10 @@ export function AuthForm({ mode }: { mode: keyof typeof FIELDS }) {
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top + 24, paddingBottom: insets.bottom }}>
-      <Screen>
+      <Screen center>
         <View>
-          <Text style={{ fontSize: 28, fontWeight: "700", color: colors.text }}>{login ? "Welcome back" : "Create your account"}</Text>
-          <Text style={{ color: colors.muted }}>Share what you wish for. Let your friends discover it.</Text>
+          <Text style={{ textAlign: "center", fontSize: 28, fontWeight: "700", color: colors.text }}>{login ? "Welcome back" : "Create your account"}</Text>
+          <Text style={{ textAlign: "center", color: colors.muted }}>Share what you wish for. Let your friends discover it.</Text>
         </View>
         <View style={[styles.card, { gap: 14 }]}>
           {FIELDS[mode].map(({ name, ...props }) => (
@@ -64,6 +64,11 @@ export function AuthForm({ mode }: { mode: keyof typeof FIELDS }) {
             />
           ))}
           {error && Object.keys(error.fields).length === 0 && <Text style={styles.error}>{error.message}</Text>}
+          {login && (
+            <Link href="/forgot-password" style={{ textAlign: "right", color: colors.brand700, fontWeight: "600" }}>
+              Forgot password?
+            </Link>
+          )}
           <Button title={busy ? "Please wait…" : login ? "Log in" : "Sign up"} disabled={busy} onPress={submit} />
         </View>
         <Text style={{ textAlign: "center", color: colors.muted }}>

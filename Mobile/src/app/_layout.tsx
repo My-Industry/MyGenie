@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Loading } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors } from "@/lib/theme";
+import { useUsageTracking } from "@/lib/usage";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -27,6 +28,7 @@ export default function RootLayout() {
 function Navigator() {
   const { state, retry } = useAuth();
   const loading = state.status === "loading";
+  useUsageTracking();
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync();
@@ -37,7 +39,8 @@ function Navigator() {
 
   const signedIn = state.status === "signedIn";
   return (
-    <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
+    // Solid header: iOS 26 otherwise draws a see-through one over the top of each screen.
+    <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal", headerTransparent: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="wish/[id]/index" options={{ title: "Wish" }} />
@@ -45,10 +48,15 @@ function Navigator() {
         <Stack.Screen name="user/[username]/index" options={{ title: "Profile" }} />
         <Stack.Screen name="user/[username]/connections" options={{ title: "Connections" }} />
         <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />
+        <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
+        <Stack.Screen name="settings/activity" options={{ title: "Your activity" }} />
+        <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
+        <Stack.Screen name="settings/time" options={{ title: "Time management" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="register" options={{ headerShown: false }} />
+        <Stack.Screen name="forgot-password" options={{ title: "Forgot password" }} />
       </Stack.Protected>
     </Stack>
   );

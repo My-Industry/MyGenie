@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text } from "react-native";
+import { ChangePassword } from "@/components/ChangePassword";
 import { ImageField } from "@/components/ImageField";
 import { Button, Field, Screen, styles } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -43,6 +44,7 @@ function ProfileForm({ me }: { me: Me }) {
       <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button title={busy ? "Saving…" : "Save profile"} disabled={busy || uploading} onPress={submit} />
+      <ChangePassword />
     </Screen>
   );
 }

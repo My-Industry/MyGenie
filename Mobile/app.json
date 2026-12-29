@@ -37,7 +37,7 @@
         "expo-image-picker",
         {
           "photosPermission": "MyGenie uses your photos so you can add them to wishes and your profile.",
-          "cameraPermission": false,
+          "cameraPermission": "MyGenie uses the camera so you can take a profile photo.",
           "microphonePermission": false
         }
       ]

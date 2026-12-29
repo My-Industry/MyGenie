@@ -1,17 +1,16 @@
 import { router } from "expo-router";
-import { Alert, Pressable, Text, View } from "react-native";
-import { useAuth } from "@/lib/auth";
+import { Pressable, Text, View } from "react-native";
 import { useResource } from "@/lib/data";
 import { colors } from "@/lib/theme";
 import type { Profile, WishDTO } from "@/types";
 import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
 import { PagedList } from "./PagedList";
+import { ProfilePhoto } from "./ProfilePhoto";
 import { Button, Empty, Loading, styles } from "./ui";
 import { WishCard } from "./WishCard";
 
 export function ProfileView({ username }: { username: string }) {
-  const { signOut } = useAuth();
   const { data, error, refresh } = useResource<{ profile: Profile }>(`/api/users/${encodeURIComponent(username)}`);
   const profile = data?.profile;
   if (!profile) return <Loading error={error?.message} retry={refresh} />;
@@ -28,7 +27,7 @@ export function ProfileView({ username }: { username: string }) {
   const header = (
     <View style={[styles.card, { gap: 14 }]}>
       <View style={[styles.row, { gap: 14 }]}>
-        <Avatar user={profile} size={72} />
+        {profile.isSelf ? <ProfilePhoto user={profile} /> : <Avatar user={profile} size={72} />}
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "700", color: colors.text }}>
             {profile.fullName || profile.username}
@@ -44,14 +43,7 @@ export function ProfileView({ username }: { username: string }) {
       </View>
       <View style={styles.row}>
         {profile.isSelf ? (
-          <>
-            <Button title="Edit profile" variant="secondary" onPress={() => router.push("/edit-profile")} />
-            <Button
-              title="Log out"
-              variant="secondary"
-              onPress={() => void signOut().catch((e: Error) => Alert.alert("Could not log out", e.message))}
-            />
-          </>
+          <Button grow title="Edit profile" variant="secondary" onPress={() => router.push("/edit-profile")} />
         ) : (
           <FollowButton userId={profile.id} following={profile.isFollowing} />
         )}

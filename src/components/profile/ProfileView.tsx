@@ -12,7 +12,14 @@ export function ProfileView({ profile, wishes, signedIn }: { profile: Profile; w
     <>
       <section className="card mb-4 p-5">
         <div className="flex items-center gap-4">
-          <Avatar user={profile} size={72} />
+          {profile.isSelf ? (
+            <Link href="/profile/edit" className="flex shrink-0 flex-col items-center gap-1">
+              <Avatar user={profile} size={72} />
+              <span className="text-xs font-semibold text-brand-700">{profile.profileImage ? "Change photo" : "Add photo"}</span>
+            </Link>
+          ) : (
+            <Avatar user={profile} size={72} />
+          )}
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">{profile.fullName || profile.username}</h1>
             <p className="truncate text-slate-500">@{profile.username}</p>

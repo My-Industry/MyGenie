@@ -13,7 +13,7 @@ export const sessionCookieOptions = {
 };
 
 // Only a hash of the token is stored, so a database leak does not leak live sessions.
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function createSession(userId: string): Promise<string> {
   await connectDb();

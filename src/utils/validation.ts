@@ -26,6 +26,25 @@ const imageRef = z
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" ? null : v), schema.nullable()).optional();
 
+const email = z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email"));
+const newPassword = z.string().min(8, "At least 8 characters").max(128, "At most 128 characters");
+const matches = (v: { password: string; confirmPassword: string }) => v.password === v.confirmPassword;
+const mismatch = { path: ["confirmPassword"], message: "Passwords do not match" };
+
+export const forgotPasswordSchema = z.object({ email });
+
+export const resetPasswordSchema = z
+  .object({ token: z.string().min(1).max(128), password: newPassword, confirmPassword: z.string() })
+  .refine(matches, mismatch);
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password").max(128),
+    password: newPassword,
+    confirmPassword: z.string(),
+  })
+  .refine(matches, mismatch);
+
 export const registerSchema = z
   .object({
     username: z
@@ -34,15 +53,12 @@ export const registerSchema = z
       .toLowerCase()
       .regex(/^[a-z0-9_]{3,30}$/, "3–30 characters: letters, numbers and underscores")
       .refine((v) => !RESERVED.has(v), "That username is reserved"),
-    email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email")),
-    password: z.string().min(8, "At least 8 characters").max(128, "At most 128 characters"),
+    email,
+    password: newPassword,
     confirmPassword: z.string(),
     fullName: z.string().trim().max(80).optional(),
   })
-  .refine((v) => v.password === v.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords do not match",
-  });
+  .refine(matches, mismatch);
 
 export const loginSchema = z.object({
   identifier: z.string().trim().toLowerCase().min(1, "Enter your username or email").max(254),

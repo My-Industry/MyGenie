@@ -14,7 +14,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <Nav />
-        <main className="mx-auto w-full max-w-xl px-4 pt-4 pb-24 md:pt-8 md:pb-8 md:pl-60 md:max-w-[52rem]">{children}</main>
+        {/* The wrapper reserves the sidebar, so pages are centred in the space beside it. */}
+        <div className="md:pl-56">
+          <main className="mx-auto w-full max-w-[38rem] px-4 pt-4 pb-24 md:pt-8 md:pb-8">{children}</main>
+        </div>
       </body>
     </html>
   );

@@ -15,7 +15,7 @@ export function ImageInput({ label, value, onChange, onBusy, allowUrl = false }:
 
   async function upload(file: File) {
     setError("");
-    if (file.size > 5 * 1024 * 1024) return setError("Image must be 5 MB or smaller");
+    if (file.size > 4 * 1024 * 1024) return setError("Image must be 4 MB or smaller");
     const form = new FormData();
     form.set("file", file);
     setBusy(true);

@@ -5,7 +5,7 @@ import { AppError } from "@/utils/errors";
 import { loginSchema, parse, registerSchema } from "@/utils/validation";
 
 // The library's default algorithm is Argon2id; these are OWASP's recommended costs.
-const ARGON = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
+export const ARGON = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
 
 let dummyHash: Promise<string> | undefined;
 

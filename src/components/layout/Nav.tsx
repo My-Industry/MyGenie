@@ -7,7 +7,10 @@ const ITEMS = [
   { href: "/explore", label: "Explore", icon: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" },
   { href: "/create-wish", label: "Create", icon: "M12 5v14M5 12h14" },
   { href: "/following", label: "Following", icon: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c2.5.8 4 3 4 6" },
+  { href: "/notifications", label: "Notifications", icon: "M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4" },
   { href: "/profile", label: "Profile", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 4-6 8-6s8 1.5 8 6" },
+  // Sidebar only: the bottom bar is full, and the profile page links here on narrow screens.
+  { href: "/settings", label: "Settings", icon: "M4 6h16M4 12h16M4 18h16", wideOnly: true },
 ];
 
 /** Bottom bar on phones, sidebar from the md breakpoint. */
@@ -18,9 +21,9 @@ export function Nav() {
       <Link href="/" className="hidden px-6 py-5 text-xl font-bold text-brand-700 md:block">MyGenie</Link>
       <ul className="flex justify-around md:flex-col md:gap-1 md:px-3">
         {ITEMS.map((item) => {
-          const active = path === item.href;
+          const active = path === item.href || (item.href === "/settings" && path.startsWith("/settings/"));
           return (
-            <li key={item.href} className="flex-1 md:flex-none">
+            <li key={item.href} className={`flex-1 md:flex-none ${item.wideOnly ? "hidden md:block" : ""}`}>
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}

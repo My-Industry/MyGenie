@@ -10,18 +10,14 @@ Requires Node 20.9 or newer.
 
 ```bash
 npm install
-npm run dev:memory      # no MongoDB needed; data is kept in ./.mongo-data
-```
-
-Open http://localhost:3000. The first run may download a MongoDB binary.
-
-To use your own MongoDB instead (local, Docker or Atlas):
-
-```bash
-cp .env.example .env.local   # set MONGODB_URI
+cp .env.example .env.local   # set MONGODB_URI (local, Docker or Atlas); skip if .env already has it
 docker compose up -d         # optional: MongoDB on localhost:27017
 npm run dev
 ```
+
+Open http://localhost:4000. The website and the [mobile app](Mobile/README.md) both use this one server, so they share the same data.
+
+With no database configured, `npm run dev:memory` starts a local one instead (data is kept in `./.mongo-data`; the first run may download a MongoDB binary). If `MONGODB_URI` is set, it uses that database.
 
 ## Commands
 
@@ -63,5 +59,5 @@ Beyond the endpoints in the MVP spec: `GET /api/users/:username/wishes`, `GET /a
 
 - Serve over HTTPS; the session cookie is `Secure` in production.
 - Put the app behind a reverse proxy that overwrites `X-Forwarded-For`, then set `TRUST_PROXY=true` to enable per-IP rate limits.
-- Replace local image storage (`src/lib/storage.ts`) with cloud storage.
+- Uploaded images are stored in MongoDB (4 MB each). Move `src/lib/storage.ts` to cloud storage if they outgrow it.
 - Not built yet: email verification, password reset, account deletion, cleanup of uploaded images that were never attached to anything.

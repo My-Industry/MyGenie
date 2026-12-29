@@ -1,13 +1,18 @@
-// Local development storage. To move to cloud storage, replace these three functions.
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
-
-const dir = () => path.resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR || "storage/uploads");
-const file = (name: string) => path.join(/* turbopackIgnore: true */ dir(), path.basename(name));
+// Image bytes live in MongoDB, so they survive on hosts with no writable disk (such as Vercel).
+// To move to cloud storage, replace these three functions.
+import { StoredFile } from "@/models/StoredFile";
+import { notFound } from "@/utils/errors";
 
 export async function putFile(name: string, data: Buffer) {
-  await mkdir(dir(), { recursive: true });
-  await writeFile(file(name), data);
+  await StoredFile.create({ name, data });
 }
-export const getFile = (name: string) => readFile(file(name));
-export const removeFile = (name: string) => rm(file(name), { force: true });
+
+export async function getFile(name: string): Promise<Buffer> {
+  const file = await StoredFile.findOne({ name });
+  if (!file) throw notFound("Image");
+  return file.data;
+}
+
+export async function removeFile(name: string) {
+  await StoredFile.deleteOne({ name });
+}

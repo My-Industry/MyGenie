@@ -37,9 +37,9 @@ export function AuthForm({ mode, next }: { mode: keyof typeof FIELDS; next: stri
   }
 
   return (
-    <div className="mx-auto max-w-sm py-8">
-      <h1 className="text-2xl font-bold">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-      <p className="mb-6 text-slate-600">Share what you wish for. Let your friends discover it.</p>
+    <div className="mx-auto flex min-h-[calc(100svh-7rem)] w-full max-w-sm flex-col justify-center md:min-h-[calc(100svh-4rem)]">
+      <h1 className="text-center text-2xl font-bold">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
+      <p className="mb-6 text-center text-slate-600">Share what you wish for. Let your friends discover it.</p>
       {/* method="post" keeps the password out of the URL if submitted before hydration. */}
       <form method="post" onSubmit={submit} className="card space-y-4 p-5">
         {FIELDS[mode].map((f) => (
@@ -58,6 +58,11 @@ export function AuthForm({ mode, next }: { mode: keyof typeof FIELDS; next: stri
           </label>
         ))}
         {error && Object.keys(error.fields).length === 0 && <p role="alert" className="text-sm text-red-700">{error.message}</p>}
+        {mode === "login" && (
+          <p className="text-right text-sm">
+            <Link className="font-semibold text-brand-700" href="/forgot-password">Forgot password?</Link>
+          </p>
+        )}
         <button className="btn-primary w-full" disabled={busy}>
           {busy ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}
         </button>

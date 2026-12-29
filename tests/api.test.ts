@@ -1,15 +1,14 @@
 // Exercises the real route handlers against a real (temporary) MongoDB.
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import * as forgot from "@/app/api/auth/forgot-password/route";
 import * as login from "@/app/api/auth/login/route";
 import * as logout from "@/app/api/auth/logout/route";
 import * as register from "@/app/api/auth/register/route";
+import * as reset from "@/app/api/auth/reset-password/route";
 import * as explore from "@/app/api/explore/route";
 import * as feed from "@/app/api/feed/route";
 import * as image from "@/app/api/images/[name]/route";
@@ -19,24 +18,32 @@ import * as followRoute from "@/app/api/users/[user]/follow/route";
 import * as followers from "@/app/api/users/[user]/followers/route";
 import * as profile from "@/app/api/users/[user]/route";
 import * as userWishes from "@/app/api/users/[user]/wishes/route";
+import * as myPassword from "@/app/api/users/me/password/route";
 import * as me from "@/app/api/users/me/route";
 import * as wishById from "@/app/api/wishes/[id]/route";
 import * as wishes from "@/app/api/wishes/route";
 
+// There is no request scope here for after(), and no mail server: run one, capture the other.
+const outbox = vi.hoisted(() => ({ mail: [] as { to: string; text: string }[], jobs: [] as Promise<unknown>[] }));
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (job: () => Promise<unknown>) => void outbox.jobs.push(job()),
+}));
+vi.mock("@/lib/mailer", () => ({
+  canSendMail: () => true,
+  sendMail: async (to: string, _subject: string, text: string) => void outbox.mail.push({ to, text }),
+}));
+
 let mongo: MongoMemoryServer;
-let uploadDir: string;
 
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
-  uploadDir = await mkdtemp(path.join(os.tmpdir(), "mygenie-test-"));
   process.env.MONGODB_URI = mongo.getUri("test");
-  process.env.UPLOAD_DIR = uploadDir;
 });
 
 afterAll(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
-  await rm(uploadDir, { recursive: true, force: true });
 });
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<Response>;
@@ -154,6 +161,32 @@ describe("authentication", () => {
   });
 });
 
+describe("mobile token sessions", () => {
+  const credentials = { identifier: "carol", password: PASSWORD };
+  const mobile = { "x-client": "mobile" };
+  const whoAmI = (token: string) => call(me.GET, "GET", { headers: { authorization: `Bearer ${token}` } });
+
+  it("returns a token instead of a cookie, and revokes it on logout", async () => {
+    const r = await call(login.POST, "POST", { body: credentials, headers: mobile });
+    expect(r.status).toBe(200);
+    expect(r.cookie).toBeUndefined();
+    expect((await whoAmI(r.json.token)).json.user.username).toBe("carol");
+
+    await call(logout.POST, "POST", { headers: { authorization: `Bearer ${r.json.token}` } });
+    expect((await whoAmI(r.json.token)).status).toBe(401);
+  });
+
+  it("never puts the token in a response to a browser", async () => {
+    const r = await call(login.POST, "POST", {
+      body: credentials,
+      headers: { ...mobile, origin: "http://localhost" },
+    });
+    expect(r.status).toBe(200);
+    expect(r.json.token).toBeUndefined();
+    expect(r.cookie).toContain("mg_session=");
+  });
+});
+
 describe("wishes, following and privacy", () => {
   it("creates wishes of each visibility", async () => {
     for (const visibility of ["public", "followers", "private"] as const) {
@@ -179,6 +212,13 @@ describe("wishes, following and privacy", () => {
       const p = await call(profile.GET, "GET", { cookie: who?.cookie, params: { user: "alice" } });
       expect(p.json.profile.wishesCount).toBe(1);
       expect(JSON.stringify(p.json)).not.toContain("example.com");
+    }
+  });
+
+  it("leaves the viewer out of people search", async () => {
+    for (const query of ["", "?q=bob"]) {
+      const r = await call(search.GET, "GET", { cookie: bob.cookie, query });
+      expect(r.json.items.map((u: { username: string }) => u.username)).not.toContain("bob");
     }
   });
 
@@ -280,5 +320,56 @@ describe("images", () => {
     const r = await call(me.PATCH, "PATCH", { cookie: alice.cookie, body: { profileImage: url, bio: "Hi" } });
     expect(r.json.user).toMatchObject({ profileImage: url, bio: "Hi" });
     expect(await fetchImage(url)).toBe(200);
+  });
+});
+
+describe("passwords", () => {
+  const NEXT = "another-long-passphrase";
+  const logIn = (identifier: string, password: string) => call(login.POST, "POST", { body: { identifier, password } });
+  const whoAmI = async (cookie: string) => (await call(me.GET, "GET", { cookie })).status;
+  const ask = async (email: string) => {
+    const r = await call(forgot.POST, "POST", { body: { email } });
+    await Promise.all(outbox.jobs.splice(0));
+    return r;
+  };
+  const useToken = (token: string, password = NEXT) =>
+    call(reset.POST, "POST", { body: { token, password, confirmPassword: password } });
+
+  it("emails a single-use link that changes the password and ends every session", async () => {
+    const dave = await signUp("dave");
+    const unknown = await ask("nobody@example.com");
+    expect(outbox.mail).toHaveLength(0);
+
+    const known = await ask("Dave@example.com");
+    expect(known.json).toEqual(unknown.json);
+    expect(outbox.mail).toHaveLength(1);
+    const token = outbox.mail[0].text.match(/\/reset-password#([\w-]+)/)![1];
+
+    expect((await useToken(token, "short")).status).toBe(400);
+    expect((await useToken(token)).status).toBe(200);
+    expect((await useToken(token)).status).toBe(400);
+    expect(await whoAmI(dave.cookie)).toBe(401);
+    expect((await logIn("dave", PASSWORD)).status).toBe(401);
+    expect((await logIn("dave", NEXT)).status).toBe(200);
+  });
+
+  it("refuses an expired link", async () => {
+    outbox.mail.length = 0;
+    await ask("dave@example.com");
+    await mongoose.connection.collection("users").updateOne({ username: "dave" }, { $set: { resetExpiresAt: new Date(0) } });
+    expect((await useToken(outbox.mail[0].text.match(/#([\w-]+)/)![1])).status).toBe(400);
+  });
+
+  it("changes a password only with the current one, keeping this session", async () => {
+    const erin = await signUp("erin");
+    const other = (await logIn("erin", PASSWORD)).cookie!;
+    const change = (currentPassword: string) =>
+      call(myPassword.POST, "POST", { cookie: erin.cookie, body: { currentPassword, password: NEXT, confirmPassword: NEXT } });
+
+    expect((await change("wrong-password")).status).toBe(400);
+    expect((await change(PASSWORD)).status).toBe(200);
+    expect(await whoAmI(erin.cookie)).toBe(200);
+    expect(await whoAmI(other)).toBe(401);
+    expect((await logIn("erin", NEXT)).status).toBe(200);
   });
 });

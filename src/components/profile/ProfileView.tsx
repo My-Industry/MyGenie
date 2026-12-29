@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/common/Avatar";
 import { Empty } from "@/components/common/Empty";
-import { LogoutButton } from "@/components/common/LogoutButton";
 import { WishList } from "@/components/feed/WishList";
 import type { Page, Profile, WishDTO } from "@/types";
 import { FollowButton } from "./FollowButton";
@@ -12,7 +11,14 @@ export function ProfileView({ profile, wishes, signedIn }: { profile: Profile; w
     <>
       <section className="card mb-4 p-5">
         <div className="flex items-center gap-4">
-          <Avatar user={profile} size={72} />
+          {profile.isSelf ? (
+            <Link href="/profile/edit" className="flex shrink-0 flex-col items-center gap-1">
+              <Avatar user={profile} size={72} />
+              <span className="text-xs font-semibold text-brand-700">{profile.profileImage ? "Change photo" : "Add photo"}</span>
+            </Link>
+          ) : (
+            <Avatar user={profile} size={72} />
+          )}
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">{profile.fullName || profile.username}</h1>
             <p className="truncate text-slate-500">@{profile.username}</p>
@@ -28,7 +34,7 @@ export function ProfileView({ profile, wishes, signedIn }: { profile: Profile; w
           {profile.isSelf ? (
             <>
               <Link href="/profile/edit" className="btn-secondary">Edit profile</Link>
-              <LogoutButton />
+              <Link href="/settings" className="btn-secondary md:hidden">Settings</Link>
             </>
           ) : (
             <FollowButton userId={profile.id} initial={profile.isFollowing} signedIn={signedIn} />

@@ -1,16 +1,18 @@
 import { isValidObjectId } from "mongoose";
-import { Follow } from "@/models/Follow";
+import { ACCEPTED, Follow } from "@/models/Follow";
 import { User, type UserDoc } from "@/models/User";
 import { Wish } from "@/models/Wish";
 import { connectDb } from "@/lib/mongodb";
-import type { Me, Page, Profile, UserListItem, UserSummary } from "@/types";
+import type { FollowStatus, Me, Page, Profile, UserListItem, UserSummary } from "@/types";
 import { AppError, notFound } from "@/utils/errors";
 import { PAGE_SIZE } from "@/utils/pagination";
 import { parse, profileSchema } from "@/utils/validation";
 import { assertOwnImage, releaseImage } from "./upload.service";
 import { visibleTo } from "./visibility";
 
-type UserRow = Pick<UserDoc, "username" | "fullName" | "profileImage"> & { _id: import("mongoose").Types.ObjectId };
+type UserRow = Pick<UserDoc, "username" | "fullName" | "profileImage" | "isPrivate"> & {
+  _id: import("mongoose").Types.ObjectId;
+};
 
 export const toSummary = (u: UserRow): UserSummary => ({
   id: String(u._id),
@@ -23,7 +25,7 @@ export async function getMe(id: string): Promise<Me> {
   await connectDb();
   const user = await User.findById(id).lean();
   if (!user) throw notFound("User");
-  return { ...toSummary(user), email: user.email, bio: user.bio ?? "" };
+  return { ...toSummary(user), email: user.email, bio: user.bio ?? "", isPrivate: Boolean(user.isPrivate) };
 }
 
 export async function updateProfile(userId: string, input: unknown): Promise<Me> {
@@ -31,6 +33,10 @@ export async function updateProfile(userId: string, input: unknown): Promise<Me>
   await assertOwnImage(userId, data.profileImage);
   const before = await User.findByIdAndUpdate(userId, { $set: data }).lean();
   if (!before) throw notFound("User");
+  // Going public lifts the need for approval, so waiting requests are let in.
+  if (data.isPrivate === false) {
+    await Follow.updateMany({ followingId: userId, status: "pending" }, { $set: { status: "accepted" } });
+  }
   if (data.profileImage !== undefined && before.profileImage !== data.profileImage) {
     await releaseImage(before.profileImage);
   }
@@ -42,17 +48,21 @@ export async function getProfile(username: string, viewerId: string | null): Pro
   const user = await User.findOne({ username: username.toLowerCase() }).lean();
   if (!user) throw notFound("User");
   const id = String(user._id);
-  const isFollowing = Boolean(viewerId && (await Follow.exists({ followerId: viewerId, followingId: id })));
+  const followStatus = await getFollowStatus(viewerId, id);
+  const isFollowing = followStatus === "following";
+  const isPrivate = Boolean(user.isPrivate);
   const [followersCount, followingCount, wishesCount] = await Promise.all([
-    Follow.countDocuments({ followingId: id }),
-    Follow.countDocuments({ followerId: id }),
+    Follow.countDocuments({ followingId: id, ...ACCEPTED }),
+    Follow.countDocuments({ followerId: id, ...ACCEPTED }),
     // Counts only what this viewer may see, so the number cannot reveal hidden wishes.
-    Wish.countDocuments({ userId: id, ...visibleTo(viewerId, id, isFollowing) }),
+    Wish.countDocuments({ userId: id, ...visibleTo(viewerId, id, isFollowing, isPrivate) }),
   ]);
   return {
     ...toSummary(user),
     bio: user.bio ?? "",
     isSelf: viewerId === id,
+    isPrivate,
+    followStatus,
     isFollowing,
     followersCount,
     followingCount,
@@ -60,43 +70,82 @@ export async function getProfile(username: string, viewerId: string | null): Pro
   };
 }
 
-async function requireTarget(id: string) {
-  await connectDb();
-  if (!isValidObjectId(id) || !(await User.exists({ _id: id }))) throw notFound("User");
+const toStatus = (follow: { status?: string | null }): FollowStatus =>
+  follow.status === "pending" ? "requested" : "following";
+
+export async function getFollowStatus(viewerId: string | null, targetId: string): Promise<FollowStatus> {
+  if (!viewerId) return "none";
+  const row = await Follow.findOne({ followerId: viewerId, followingId: targetId }).lean();
+  return row ? toStatus(row) : "none";
 }
 
+async function requireTarget(id: string) {
+  await connectDb();
+  const user = isValidObjectId(id) ? await User.findById(id).lean() : null;
+  if (!user) throw notFound("User");
+  return user;
+}
+
+/** Follows a public account at once; a private one gets a request to approve. */
 export async function follow(followerId: string, targetId: string) {
   if (followerId === targetId.toLowerCase()) throw new AppError(400, "You cannot follow yourself");
-  await requireTarget(targetId);
+  const target = await requireTarget(targetId);
   try {
     // Upsert makes repeat follows a no-op; the unique index covers concurrent ones.
     await Follow.updateOne(
       { followerId, followingId: targetId },
-      { $setOnInsert: { followerId, followingId: targetId } },
+      { $setOnInsert: { followerId, followingId: targetId, status: target.isPrivate ? "pending" : "accepted" } },
       { upsert: true },
     );
   } catch (error) {
     if ((error as { code?: number }).code !== 11000) throw error;
   }
-  return { following: true };
+  const status = await getFollowStatus(followerId, targetId);
+  return { following: status === "following", status };
 }
 
+/** Also withdraws a request that has not been answered. */
 export async function unfollow(followerId: string, targetId: string) {
   await requireTarget(targetId);
   await Follow.deleteOne({ followerId, followingId: targetId });
-  return { following: false };
+  return { following: false, status: "none" as const };
+}
+
+export async function listFollowRequests(userId: string): Promise<UserListItem[]> {
+  await connectDb();
+  const rows = await Follow.find({ followingId: userId, status: "pending" }).sort({ _id: -1 }).limit(100).lean();
+  const users = await User.find({ _id: { $in: rows.map((r) => r.followerId) } }).lean();
+  const byId = new Map(users.map((u) => [String(u._id), u]));
+  return decorate(rows.map((r) => byId.get(String(r.followerId))).filter((u) => u !== undefined), userId);
+}
+
+export async function answerFollowRequest(userId: string, followerId: string, approve: boolean) {
+  await connectDb();
+  const filter = { followerId, followingId: userId, status: "pending" as const };
+  const done =
+    isValidObjectId(followerId) &&
+    (approve
+      ? (await Follow.updateOne(filter, { $set: { status: "accepted" } })).matchedCount
+      : (await Follow.deleteOne(filter)).deletedCount);
+  if (!done) throw notFound("Follow request");
+  return { ok: true };
 }
 
 export async function decorate(users: UserRow[], viewerId: string | null): Promise<UserListItem[]> {
   const followed = viewerId
     ? await Follow.find({ followerId: viewerId, followingId: { $in: users.map((u) => u._id) } }).lean()
     : [];
-  const set = new Set(followed.map((f) => String(f.followingId)));
-  return users.map((u) => ({
-    ...toSummary(u),
-    isFollowing: set.has(String(u._id)),
-    isSelf: String(u._id) === viewerId,
-  }));
+  const statuses = new Map(followed.map((f) => [String(f.followingId), toStatus(f)]));
+  return users.map((u) => {
+    const followStatus = statuses.get(String(u._id)) ?? "none";
+    return {
+      ...toSummary(u),
+      isPrivate: Boolean(u.isPrivate),
+      followStatus,
+      isFollowing: followStatus === "following",
+      isSelf: String(u._id) === viewerId,
+    };
+  });
 }
 
 export async function listConnections(
@@ -105,11 +154,14 @@ export async function listConnections(
   viewerId: string | null,
   cursor?: string | null,
 ): Promise<Page<UserListItem>> {
-  await requireTarget(userId);
+  const target = await requireTarget(userId);
+  if (target.isPrivate && viewerId !== userId && (await getFollowStatus(viewerId, userId)) !== "following") {
+    throw new AppError(403, "This account is private");
+  }
   if (cursor && !isValidObjectId(cursor)) throw new AppError(400, "Invalid cursor");
   const [match, other] =
     direction === "followers" ? (["followingId", "followerId"] as const) : (["followerId", "followingId"] as const);
-  const rows = await Follow.find({ [match]: userId, ...(cursor ? { _id: { $lt: cursor } } : {}) })
+  const rows = await Follow.find({ [match]: userId, ...ACCEPTED, ...(cursor ? { _id: { $lt: cursor } } : {}) })
     .sort({ _id: -1 })
     .limit(PAGE_SIZE + 1)
     .lean();

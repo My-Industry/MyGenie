@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-  type RefreshControlProps, type TextInputProps,
+  type RefreshControlProps, type ScrollViewInstance, type TextInputProps,
 } from "react-native";
 import { colors } from "@/lib/theme";
 
@@ -118,14 +118,19 @@ export function Loading({ error, retry }: { error?: string; retry?: () => void }
 }
 
 /** A scrolling screen that keeps inputs above the keyboard. */
-export function Screen({ children, refreshControl, center }: {
+export function Screen({ children, refreshControl, center, stickToEnd }: {
   children: ReactNode;
+  /** Keeps the newest content in view, for a chat. */
+  stickToEnd?: boolean;
   refreshControl?: React.ReactElement<RefreshControlProps>;
   center?: boolean;
 }) {
+  const scroll = useRef<ScrollViewInstance>(null);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "android" ? "padding" : undefined}>
       <ScrollView
+        ref={scroll}
+        onContentSizeChange={stickToEnd ? () => scroll.current?.scrollToEnd() : undefined}
         contentContainerStyle={[styles.screen, center && styles.centerForm]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets

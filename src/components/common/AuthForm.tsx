@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { PrivacyField } from "@/components/common/PrivacyField";
 import { api, ApiError } from "@/utils/client";
 
 const FIELDS = {
@@ -57,6 +58,7 @@ export function AuthForm({ mode, next }: { mode: keyof typeof FIELDS; next: stri
             {error?.fields[f.name] && <span className="mt-1 block text-sm text-red-700">{error.fields[f.name]}</span>}
           </label>
         ))}
+        {mode === "register" && <PrivacyField />}
         {error && Object.keys(error.fields).length === 0 && <p role="alert" className="text-sm text-red-700">{error.message}</p>}
         {mode === "login" && (
           <p className="text-right text-sm">

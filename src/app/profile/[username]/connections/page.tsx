@@ -15,6 +15,9 @@ export default async function ConnectionsPage({ params, searchParams }: {
   const tab = (await searchParams).tab === "following" ? "following" : "followers";
   const profile = await orNull(getProfile(username, viewer.id));
   if (!profile) notFound();
+  if (profile.isPrivate && !profile.isSelf && !profile.isFollowing) {
+    return <Empty title="This account is private." href={`/profile/${profile.username}`} action="Back to profile" />;
+  }
   const users = await listConnections(profile.id, tab, viewer.id);
   const base = `/profile/${profile.username}/connections`;
   return (

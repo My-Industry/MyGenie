@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Nav />
         <UsageTracker />
         {/* The wrapper reserves the sidebar, so pages are centred in the space beside it. */}
-        <div className="md:pl-56">
+        <div className="md:[nav~&]:pl-56">
           <main className="mx-auto w-full max-w-[38rem] px-4 pt-4 pb-24 md:pt-8 md:pb-8">{children}</main>
         </div>
       </body>

@@ -26,7 +26,14 @@ export interface UserSummary {
   profileImage: string | null;
 }
 
+export const CONTRIBUTION_STATUSES = ["pending", "accepted", "declined"] as const;
+export type ContributionStatus = (typeof CONTRIBUTION_STATUSES)[number];
+
+export type FollowStatus = "none" | "requested" | "following";
+
 export interface UserListItem extends UserSummary {
+  isPrivate: boolean;
+  followStatus: FollowStatus;
   isFollowing: boolean;
   isSelf: boolean;
 }
@@ -41,6 +48,7 @@ export interface Profile extends UserListItem {
 export interface Me extends UserSummary {
   email: string;
   bio: string;
+  isPrivate: boolean;
 }
 
 export interface WishDTO {
@@ -59,6 +67,29 @@ export interface WishDTO {
   updatedAt: string;
   owner: UserSummary;
   isOwner: boolean;
+  /** The viewer's own chip-in on this wish, if any. */
+  contribution: { id: string; status: ContributionStatus } | null;
+}
+
+export interface ContributionDTO {
+  id: string;
+  status: ContributionStatus;
+  /** Null once the wish has been deleted. */
+  wish: { id: string; title: string } | null;
+  /** The other person: the contributor for the wish owner, and the owner for the contributor. */
+  person: UserSummary;
+  isOwner: boolean;
+  unread: boolean;
+  updatedAt: string;
+  /** Set in the list, once there is a message. */
+  lastMessage?: string;
+}
+
+export interface MessageDTO {
+  id: string;
+  text: string;
+  mine: boolean;
+  createdAt: string;
 }
 
 export interface Page<T> {

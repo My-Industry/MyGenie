@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { colors } from "@/lib/theme";
+import { PrivacyField } from "./PrivacyField";
 import { Button, Field, Screen, styles } from "./ui";
 
 type Input = TextInputProps & { name: string; label: string };
@@ -30,6 +31,7 @@ export function AuthForm({ mode }: { mode: keyof typeof FIELDS }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [isPrivate, setPrivate] = useState(false);
   const login = mode === "login";
 
   async function submit() {
@@ -37,7 +39,8 @@ export function AuthForm({ mode }: { mode: keyof typeof FIELDS }) {
     setError(null);
     try {
       // The server expects every field to be present.
-      await signIn(mode, Object.fromEntries(FIELDS[mode].map((f) => [f.name, values[f.name] ?? ""])));
+      const fields = Object.fromEntries(FIELDS[mode].map((f) => [f.name, values[f.name] ?? ""]));
+      await signIn(mode, login ? fields : { ...fields, accountType: isPrivate ? "private" : "public" });
     } catch (e) {
       setError(e as ApiError);
       setBusy(false);
@@ -63,6 +66,7 @@ export function AuthForm({ mode }: { mode: keyof typeof FIELDS }) {
               error={error?.fields[name]}
             />
           ))}
+          {!login && <PrivacyField isPrivate={isPrivate} onChange={setPrivate} />}
           {error && Object.keys(error.fields).length === 0 && <Text style={styles.error}>{error.message}</Text>}
           {login && (
             <Link href="/forgot-password" style={{ textAlign: "right", color: colors.brand700, fontWeight: "600" }}>

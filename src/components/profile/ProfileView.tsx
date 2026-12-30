@@ -7,6 +7,7 @@ import { FollowButton } from "./FollowButton";
 
 export function ProfileView({ profile, wishes, signedIn }: { profile: Profile; wishes: Page<WishDTO>; signedIn: boolean }) {
   const base = `/profile/${profile.username}/connections`;
+  const locked = profile.isPrivate && !profile.isSelf && !profile.isFollowing;
   return (
     <>
       <section className="card mb-4 p-5">
@@ -37,11 +38,13 @@ export function ProfileView({ profile, wishes, signedIn }: { profile: Profile; w
               <Link href="/settings" className="btn-secondary md:hidden">Settings</Link>
             </>
           ) : (
-            <FollowButton userId={profile.id} initial={profile.isFollowing} signedIn={signedIn} />
+            <FollowButton userId={profile.id} initial={profile.followStatus} signedIn={signedIn} />
           )}
         </div>
       </section>
-      {wishes.items.length ? (
+      {locked ? (
+        <Empty title="This account is private. Follow to see their wishes." />
+      ) : wishes.items.length ? (
         // Re-mount after a follow change so newly visible wishes replace the old list.
         <WishList key={String(profile.isFollowing)} initial={wishes} endpoint={`/api/users/${profile.username}/wishes`} />
       ) : profile.isSelf ? (

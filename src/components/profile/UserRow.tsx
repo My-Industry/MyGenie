@@ -13,7 +13,7 @@ export function UserRow({ user, signedIn }: { user: UserListItem; signedIn: bool
           <span className="block truncate text-sm text-slate-500">{user.fullName}</span>
         </span>
       </Link>
-      {!user.isSelf && <FollowButton userId={user.id} initial={user.isFollowing} signedIn={signedIn} />}
+      {!user.isSelf && <FollowButton userId={user.id} initial={user.followStatus} signedIn={signedIn} />}
     </div>
   );
 }

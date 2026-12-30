@@ -1,5 +1,6 @@
-import { isValidObjectId } from "mongoose";
-import { Follow } from "@/models/Follow";
+import { isValidObjectId, type Types } from "mongoose";
+import { Contribution } from "@/models/Contribution";
+import { Message } from "@/models/Message";
 import { User } from "@/models/User";
 import { Wish, type WishDoc } from "@/models/Wish";
 import { connectDb } from "@/lib/mongodb";
@@ -8,12 +9,23 @@ import { AppError, notFound } from "@/utils/errors";
 import { afterCursor, encodeCursor, PAGE_SIZE } from "@/utils/pagination";
 import { createWishSchema, parse, updateWishSchema } from "@/utils/validation";
 import { assertOwnImage, releaseImage } from "./upload.service";
-import { toSummary } from "./user.service";
+import { getFollowStatus, toSummary } from "./user.service";
 import { visibleTo } from "./visibility";
 
 type WishRow = WishDoc & { _id: import("mongoose").Types.ObjectId; createdAt: Date; updatedAt: Date };
 
-function toDTO(w: WishRow, owner: UserSummary, viewerId: string | null): WishDTO {
+/** The viewer's own chip-ins on these wishes, by wish id. */
+async function contributionsBy(viewerId: string | null, wishIds: Types.ObjectId[]) {
+  const rows = viewerId ? await Contribution.find({ contributorId: viewerId, wishId: { $in: wishIds } }).lean() : [];
+  return new Map(rows.map((c) => [String(c.wishId), { id: String(c._id), status: c.status }]));
+}
+
+function toDTO(
+  w: WishRow,
+  owner: UserSummary,
+  viewerId: string | null,
+  contribution: WishDTO["contribution"] = null,
+): WishDTO {
   return {
     id: String(w._id),
     type: w.type,
@@ -30,6 +42,7 @@ function toDTO(w: WishRow, owner: UserSummary, viewerId: string | null): WishDTO
     updatedAt: w.updatedAt.toISOString(),
     owner,
     isOwner: owner.id === viewerId,
+    contribution,
   };
 }
 
@@ -47,10 +60,11 @@ export async function paginateWishes(
   const users = await User.find({ _id: { $in: page.map((w) => w.userId) } }).lean();
   const owners = new Map(users.map((u) => [String(u._id), toSummary(u)]));
   const last = page.at(-1);
+  const mine = await contributionsBy(viewerId, page.map((w) => w._id));
   return {
     items: page.flatMap((w) => {
       const owner = owners.get(String(w.userId));
-      return owner ? [toDTO(w, owner, viewerId)] : [];
+      return owner ? [toDTO(w, owner, viewerId, mine.get(String(w._id)))] : [];
     }),
     nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last.createdAt, last._id) : null,
   };
@@ -59,8 +73,10 @@ export async function paginateWishes(
 /** Wishes on one user's profile, filtered to what the viewer may see. */
 export async function listUserWishes(ownerId: string, viewerId: string | null, cursor?: string | null) {
   await connectDb();
-  const isFollower = Boolean(viewerId && (await Follow.exists({ followerId: viewerId, followingId: ownerId })));
-  return paginateWishes({ userId: ownerId, ...visibleTo(viewerId, ownerId, isFollower) }, viewerId, cursor);
+  const owner = await User.findById(ownerId).lean();
+  const isFollower = (await getFollowStatus(viewerId, ownerId)) === "following";
+  const visible = visibleTo(viewerId, ownerId, isFollower, Boolean(owner?.isPrivate));
+  return paginateWishes({ userId: ownerId, ...visible }, viewerId, cursor);
 }
 
 /** Missing and forbidden wishes both give 404, so private wishes cannot be probed for. */
@@ -70,16 +86,14 @@ export async function getWish(id: string, viewerId: string | null): Promise<Wish
   const wish = (await Wish.findById(id).lean()) as unknown as WishRow | null;
   if (!wish) throw notFound("Wish");
   const ownerId = String(wish.userId);
-  if (viewerId !== ownerId && wish.visibility !== "public") {
-    const follows =
-      wish.visibility === "followers" &&
-      viewerId &&
-      (await Follow.exists({ followerId: viewerId, followingId: ownerId }));
-    if (!follows) throw notFound("Wish");
-  }
   const owner = await User.findById(ownerId).lean();
   if (!owner) throw notFound("Wish");
-  return toDTO(wish, toSummary(owner), viewerId);
+  const isFollower = viewerId !== ownerId && (await getFollowStatus(viewerId, ownerId)) === "following";
+  // Ask the database, so the rule in visibility.ts is the only one.
+  const visible = visibleTo(viewerId, ownerId, isFollower, Boolean(owner.isPrivate));
+  if (!(await Wish.exists({ _id: id, ...visible }))) throw notFound("Wish");
+  const mine = await contributionsBy(viewerId, [wish._id]);
+  return toDTO(wish, toSummary(owner), viewerId, mine.get(id));
 }
 
 function assertProductUrl(type: string, productUrl: string | null | undefined) {
@@ -121,5 +135,8 @@ export async function updateWish(id: string, userId: string, input: unknown): Pr
 export async function deleteWish(id: string, userId: string) {
   const wish = await ownWish(id, userId);
   await wish.deleteOne();
+  const chipIns = (await Contribution.find({ wishId: wish._id }, { _id: 1 }).lean()).map((c) => c._id);
+  await Message.deleteMany({ contributionId: { $in: chipIns } });
+  await Contribution.deleteMany({ wishId: wish._id });
   await releaseImage(wish.image);
 }

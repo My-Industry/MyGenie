@@ -4,6 +4,13 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import * as messages from "@/app/api/contributions/[id]/messages/route";
+import * as giftById from "@/app/api/contributions/[id]/route";
+import * as gifts from "@/app/api/contributions/route";
+import * as followRequest from "@/app/api/follow-requests/[user]/route";
+import * as followRequests from "@/app/api/follow-requests/route";
+import * as notificationCount from "@/app/api/notifications/count/route";
+import * as chipInRoute from "@/app/api/wishes/[id]/contributions/route";
 import * as forgot from "@/app/api/auth/forgot-password/route";
 import * as login from "@/app/api/auth/login/route";
 import * as logout from "@/app/api/auth/logout/route";
@@ -371,5 +378,117 @@ describe("passwords", () => {
     expect(await whoAmI(erin.cookie)).toBe(200);
     expect(await whoAmI(other)).toBe(401);
     expect((await logIn("erin", NEXT)).status).toBe(200);
+  });
+});
+
+describe("private accounts", () => {
+  let pat: Person, fan: Person, wishId: string;
+  const followPat = () => call(followRoute.POST, "POST", { cookie: fan.cookie, params: { user: pat.id } });
+  const patProfile = async () =>
+    (await call(profile.GET, "GET", { cookie: fan.cookie, params: { user: "pat" } })).json.profile;
+  const fanFeed = async () => titles(await call(feed.GET, "GET", { cookie: fan.cookie }));
+
+  it("is chosen at sign-up and hides even public wishes", async () => {
+    const r = await call(register.POST, "POST", {
+      body: {
+        username: "pat", email: "pat@example.com", password: PASSWORD, confirmPassword: PASSWORD,
+        accountType: "private",
+      },
+    });
+    expect(r.json.user.isPrivate).toBe(true);
+    pat = { id: r.json.user.id, cookie: r.cookie! };
+    fan = await signUp("fan");
+    wishId = (await addWish(pat, { title: "secret telescope", visibility: "public" })).id;
+
+    expect((await getWish(wishId, fan)).status).toBe(404);
+    expect(titles(await call(explore.GET, "GET", { cookie: fan.cookie }))).not.toContain("secret telescope");
+  });
+
+  it("turns a follow into a request that grants nothing until approved", async () => {
+    expect((await followPat()).json).toMatchObject({ following: false, status: "requested" });
+    expect(await patProfile()).toMatchObject({ followStatus: "requested", followersCount: 0, wishesCount: 0 });
+    expect((await getWish(wishId, fan)).status).toBe(404);
+    expect(await fanFeed()).toEqual([]);
+    const list = await call(followers.GET, "GET", { cookie: fan.cookie, params: { user: pat.id } });
+    expect(list.status).toBe(403);
+
+    const waiting = await call(followRequests.GET, "GET", { cookie: pat.cookie });
+    expect(waiting.json.items.map((u: { username: string }) => u.username)).toEqual(["fan"]);
+    // Only the person asked can approve.
+    const self = await call(followRequest.POST, "POST", { cookie: fan.cookie, params: { user: fan.id } });
+    expect(self.status).toBe(404);
+  });
+
+  it("opens up once approved", async () => {
+    await call(followRequest.POST, "POST", { cookie: pat.cookie, params: { user: fan.id } });
+    expect(await patProfile()).toMatchObject({ followStatus: "following", followersCount: 1, wishesCount: 1 });
+    expect((await getWish(wishId, fan)).status).toBe(200);
+    expect(await fanFeed()).toEqual(["secret telescope"]);
+  });
+
+  it("lets waiting requests in when the account goes public", async () => {
+    const late = await signUp("late");
+    await call(followRoute.POST, "POST", { cookie: late.cookie, params: { user: pat.id } });
+    await call(me.PATCH, "PATCH", { cookie: pat.cookie, body: { isPrivate: false } });
+    const r = await call(profile.GET, "GET", { cookie: late.cookie, params: { user: "pat" } });
+    expect(r.json.profile).toMatchObject({ followStatus: "following", isPrivate: false });
+  });
+});
+
+describe("chipping in", () => {
+  let owner: Person, giver: Person, stranger: Person, wishId: string, giftId: string;
+  const chip = (who: Person) => call(chipInRoute.POST, "POST", { cookie: who.cookie, params: { id: wishId } });
+  const answer = (who: Person, status: string) =>
+    call(giftById.PATCH, "PATCH", { cookie: who.cookie, params: { id: giftId }, body: { status } });
+  const say = (who: Person, text: string) =>
+    call(messages.POST, "POST", { cookie: who.cookie, params: { id: giftId }, body: { text } });
+  const read = (who: Person) => call(giftById.GET, "GET", { cookie: who.cookie, params: { id: giftId } });
+  const waiting = async (who: Person) =>
+    (await call(notificationCount.GET, "GET", { cookie: who.cookie })).json.count;
+
+  it("notifies the wish owner once", async () => {
+    owner = await signUp("owner");
+    giver = await signUp("giver");
+    stranger = await signUp("stranger");
+    wishId = (await addWish(owner, { title: "bicycle", visibility: "public" })).id;
+
+    expect((await chip(owner)).status).toBe(400);
+    giftId = (await chip(giver)).json.contribution.id;
+    expect((await chip(giver)).json.contribution.id).toBe(giftId);
+    expect(await waiting(owner)).toBe(1);
+    const list = await call(gifts.GET, "GET", { cookie: owner.cookie });
+    expect(list.json.items).toMatchObject([{ status: "pending", isOwner: true, unread: true, person: { username: "giver" } }]);
+    expect((await getWish(wishId, giver)).json.wish.contribution).toEqual({ id: giftId, status: "pending" });
+  });
+
+  it("allows no chat before the owner accepts, and only the owner can", async () => {
+    expect((await say(giver, "hi")).status).toBe(403);
+    expect((await answer(giver, "accepted")).status).toBe(403);
+    expect((await answer(owner, "accepted")).status).toBe(200);
+    expect((await answer(owner, "declined")).status).toBe(409);
+    expect(await waiting(owner)).toBe(0);
+    expect(await waiting(giver)).toBe(1);
+  });
+
+  it("carries a private conversation between the two", async () => {
+    await say(giver, "Which colour?");
+    expect(await waiting(owner)).toBe(1);
+    const r = await read(owner);
+    expect(r.json.messages).toMatchObject([{ text: "Which colour?", mine: false }]);
+    expect(await waiting(owner)).toBe(0);
+
+    expect((await read(stranger)).status).toBe(404);
+    expect((await say(stranger, "me too")).status).toBe(404);
+  });
+
+  it("is removed with the wish", async () => {
+    await call(wishById.DELETE, "DELETE", { cookie: owner.cookie, params: { id: wishId } });
+    expect((await read(giver)).status).toBe(404);
+    expect(await mongoose.connection.collection("messages").countDocuments()).toBe(0);
+  });
+
+  it("cannot be offered on a wish the viewer cannot see", async () => {
+    wishId = (await addWish(owner, { title: "diary", visibility: "private" })).id;
+    expect((await chip(stranger)).status).toBe(404);
   });
 });

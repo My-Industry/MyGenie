@@ -20,7 +20,7 @@ export function UserRow({ user }: { user: UserListItem }) {
           <Text numberOfLines={1} style={{ color: colors.muted }}>{user.fullName}</Text>
         </View>
       </Pressable>
-      {!user.isSelf && <FollowButton userId={user.id} following={user.isFollowing} />}
+      {!user.isSelf && <FollowButton userId={user.id} status={user.followStatus} />}
     </View>
   );
 }

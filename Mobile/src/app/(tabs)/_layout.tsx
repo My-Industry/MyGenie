@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
-import type { ComponentProps } from "react";
+import { useEffect, type ComponentProps } from "react";
 import { Pressable } from "react-native";
 import { useViewer } from "@/lib/auth";
+import { useResource } from "@/lib/data";
 import { colors } from "@/lib/theme";
 
 const TABS: { name: string; title: string; icon: ComponentProps<typeof Ionicons>["name"] }[] = [
@@ -29,6 +30,12 @@ function HeaderButton({ label, icon, onPress }: {
 
 export default function TabLayout() {
   const viewer = useViewer();
+  const { data, reload } = useResource<{ count: number }>("/api/notifications/count");
+  // The tab bar is always mounted, so a plain timer keeps the badge current.
+  useEffect(() => {
+    const timer = setInterval(() => void reload(), 30_000);
+    return () => clearInterval(timer);
+  }, [reload]);
   // The profile tab has its own header: create on the left, username, menu on the right.
   const profileHeader = {
     headerTitle: viewer?.username,
@@ -45,6 +52,7 @@ export default function TabLayout() {
           options={{
             title: tab.title,
             ...(tab.name === "profile" ? profileHeader : {}),
+            ...(tab.name === "notifications" ? { tabBarBadge: data?.count || undefined } : {}),
             tabBarIcon: ({ color, size }) => <Ionicons name={tab.icon} color={color as string} size={size} />,
           }}
         />

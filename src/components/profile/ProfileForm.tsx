@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ImageInput } from "@/components/common/ImageInput";
+import { PrivacyField } from "@/components/common/PrivacyField";
 import type { Me } from "@/types";
 import { api } from "@/utils/client";
 
@@ -14,11 +15,11 @@ export function ProfileForm({ me }: { me: Me }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const { accountType, ...data } = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError("");
     try {
-      await api("/api/users/me", "PATCH", { ...data, profileImage });
+      await api("/api/users/me", "PATCH", { ...data, profileImage, isPrivate: accountType === "private" });
       router.push("/profile");
       router.refresh();
     } catch (e) {
@@ -38,6 +39,7 @@ export function ProfileForm({ me }: { me: Me }) {
         <span className="label">Bio</span>
         <textarea className="input" name="bio" rows={3} maxLength={300} defaultValue={me.bio} />
       </label>
+      <PrivacyField isPrivate={me.isPrivate} />
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button className="btn-primary w-full" disabled={busy || uploading}>{busy ? "Saving…" : "Save profile"}</button>
     </form>

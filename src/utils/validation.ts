@@ -57,6 +57,8 @@ export const registerSchema = z
     password: newPassword,
     confirmPassword: z.string(),
     fullName: z.string().trim().max(80).optional(),
+    // Optional so that installed copies of the app that do not ask still work.
+    accountType: z.enum(["public", "private"]).default("public"),
   })
   .refine(matches, mismatch);
 
@@ -70,9 +72,16 @@ export const profileSchema = z
     fullName: z.string().trim().max(80),
     bio: z.string().trim().max(300),
     profileImage: optional(imageRef),
+    isPrivate: z.boolean(),
   })
   .partial()
   .strict();
+
+export const messageSchema = z.object({
+  text: z.string().trim().min(1, "Write a message").max(1000, "At most 1000 characters"),
+});
+
+export const answerSchema = z.object({ status: z.enum(["accepted", "declined"]) });
 
 const wishFields = {
   type: z.enum(WISH_TYPES),

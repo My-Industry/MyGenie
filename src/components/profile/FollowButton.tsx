@@ -1,19 +1,24 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { FollowStatus } from "@/types";
 import { api } from "@/utils/client";
 
-export function FollowButton({ userId, initial, signedIn }: { userId: string; initial: boolean; signedIn: boolean }) {
+const LABELS: Record<FollowStatus, string> = { none: "Follow", requested: "Requested", following: "Unfollow" };
+
+export function FollowButton({ userId, initial, signedIn }: { userId: string; initial: FollowStatus; signedIn: boolean }) {
   const router = useRouter();
-  const [following, setFollowing] = useState(initial);
+  const [status, setStatus] = useState(initial);
   const [busy, setBusy] = useState(false);
 
   async function toggle() {
     if (!signedIn) return router.push("/login");
     setBusy(true);
     try {
-      await api(`/api/users/${userId}/follow`, following ? "DELETE" : "POST");
-      setFollowing(!following);
+      // A second press on "Requested" withdraws the request.
+      const result = await api<{ status: FollowStatus }>(`/api/users/${userId}/follow`, status === "none" ? "POST" : "DELETE");
+      setStatus(result.status);
       router.refresh();
     } catch (e) {
       window.alert((e as Error).message);
@@ -23,8 +28,8 @@ export function FollowButton({ userId, initial, signedIn }: { userId: string; in
   }
 
   return (
-    <button onClick={toggle} disabled={busy} className={following ? "btn-secondary" : "btn-primary"}>
-      {following ? "Unfollow" : "Follow"}
+    <button onClick={toggle} disabled={busy} className={status === "none" ? "btn-primary" : "btn-secondary"}>
+      {LABELS[status]}
     </button>
   );
 }

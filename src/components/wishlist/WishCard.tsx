@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/common/Avatar";
 import { PRIORITY_LABELS, VISIBILITY_LABELS, type WishDTO } from "@/types";
 import { formatDate, formatPrice } from "@/utils/format";
+import { ChipInButton } from "./ChipInButton";
 
 const PRIORITY_STYLE = { must: "bg-rose-100 text-rose-800", want: "bg-sky-100 text-sky-800", dream: "bg-brand-100 text-brand-700" };
 
@@ -41,6 +42,7 @@ export function WishCard({ wish, full = false }: { wish: WishDTO; full?: boolean
             </a>
           )}
         </div>
+        {!wish.isOwner && <ChipInButton wishId={wish.id} initial={wish.contribution} />}
       </div>
     </article>
   );

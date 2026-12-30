@@ -1,3 +1,4 @@
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Page } from "@/types";
 import { api, ApiError } from "./api";
@@ -49,7 +50,20 @@ export function useResource<T>(path: string) {
   };
 
   const stale = result.path !== path;
-  return { data: stale ? undefined : result.data, error: stale ? undefined : result.error, refresh, refreshing };
+  return { data: stale ? undefined : result.data, error: stale ? undefined : result.error, refresh, refreshing, reload: load };
+}
+
+/** Runs `task` every `ms` while this screen is in front, and once on returning to it. */
+export function usePoll(task: () => unknown, ms: number) {
+  const latest = useRef(task);
+  latest.current = task;
+  useFocusEffect(
+    useCallback(() => {
+      void latest.current();
+      const timer = setInterval(() => void latest.current(), ms);
+      return () => clearInterval(timer);
+    }, [ms]),
+  );
 }
 
 /** A cursor-paginated list built on useResource. */

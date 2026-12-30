@@ -22,6 +22,7 @@ export async function register(input: unknown, ip: string | null): Promise<strin
       username: data.username,
       email: data.email,
       fullName: data.fullName || data.username,
+      isPrivate: data.accountType === "private",
       passwordHash: await hash(data.password, ARGON),
     });
     return user._id.toString();

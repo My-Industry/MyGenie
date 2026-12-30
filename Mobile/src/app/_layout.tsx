@@ -45,6 +45,7 @@ function Navigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="wish/[id]/index" options={{ title: "Wish" }} />
         <Stack.Screen name="wish/[id]/edit" options={{ title: "Edit wish" }} />
+        <Stack.Screen name="gift/[id]" options={{ title: "Gift" }} />
         <Stack.Screen name="user/[username]/index" options={{ title: "Profile" }} />
         <Stack.Screen name="user/[username]/connections" options={{ title: "Connections" }} />
         <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />

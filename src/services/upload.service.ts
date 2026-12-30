@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { Follow } from "@/models/Follow";
+import { ACCEPTED, Follow } from "@/models/Follow";
 import { Upload } from "@/models/Upload";
 import { User } from "@/models/User";
 import { Wish } from "@/models/Wish";
 import { getFile, putFile, removeFile } from "@/lib/storage";
 import { AppError, notFound } from "@/utils/errors";
 import { LOCAL_IMAGE } from "@/utils/validation";
+import { visibleTo } from "./visibility";
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // Vercel rejects request bodies over 4.5 MB
 
@@ -53,9 +54,11 @@ export async function readImage(name: string, viewerId: string | null) {
 async function canSeeImage(image: string, ownerId: string, viewerId: string | null) {
   if (viewerId === ownerId) return true;
   if (await User.exists({ _id: ownerId, profileImage: image })) return true;
-  if (await Wish.exists({ userId: ownerId, image, visibility: "public" })) return true;
-  if (!viewerId || !(await Follow.exists({ followerId: viewerId, followingId: ownerId }))) return false;
-  return Boolean(await Wish.exists({ userId: ownerId, image, visibility: "followers" }));
+  const isFollower = Boolean(
+    viewerId && (await Follow.exists({ followerId: viewerId, followingId: ownerId, ...ACCEPTED })),
+  );
+  const isPrivate = Boolean(await User.exists({ _id: ownerId, isPrivate: true }));
+  return Boolean(await Wish.exists({ userId: ownerId, image, ...visibleTo(viewerId, ownerId, isFollower, isPrivate) }));
 }
 
 /** Deletes an uploaded image once nothing refers to it any more. */

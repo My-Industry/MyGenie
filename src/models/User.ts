@@ -10,10 +10,12 @@ const userSchema = new Schema(
     fullName: { type: String, default: "", trim: true },
     profileImage: { type: String, default: null },
     bio: { type: String, default: "" },
+    isPrivate: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
 userSchema.index({ profileImage: 1 });
+userSchema.index({ isPrivate: 1 }, { partialFilterExpression: { isPrivate: true } });
 userSchema.index({ resetTokenHash: 1 }, { sparse: true });
 
 export type UserDoc = InferSchemaType<typeof userSchema>;

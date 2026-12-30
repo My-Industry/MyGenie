@@ -45,7 +45,7 @@ export function ProfileView({ username }: { username: string }) {
         {profile.isSelf ? (
           <Button grow title="Edit profile" variant="secondary" onPress={() => router.push("/edit-profile")} />
         ) : (
-          <FollowButton userId={profile.id} following={profile.isFollowing} />
+          <FollowButton userId={profile.id} status={profile.followStatus} />
         )}
       </View>
     </View>
@@ -60,6 +60,8 @@ export function ProfileView({ username }: { username: string }) {
       empty={
         profile.isSelf ? (
           <Empty title="You haven't shared a wish yet." action="Create your first wish" onPress={() => router.navigate("/create")} />
+        ) : profile.isPrivate && !profile.isFollowing ? (
+          <Empty title="This account is private. Follow to see their wishes." />
         ) : (
           <Empty title="No wishes you can see yet." />
         )

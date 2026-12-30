@@ -4,6 +4,7 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { colors, priorityColors } from "@/lib/theme";
 import { PRIORITY_LABELS, VISIBILITY_LABELS, type WishDTO } from "@/types";
 import { Avatar } from "./Avatar";
+import { ChipInButton } from "./ChipInButton";
 import { RemoteImage } from "./RemoteImage";
 import { styles as ui } from "./ui";
 
@@ -45,6 +46,11 @@ export function WishCard({ wish, full = false }: { wish: WishDTO; full?: boolean
           </Pressable>
         )}
       </View>
+      {!wish.isOwner && (
+        <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+          <ChipInButton wish={wish} />
+        </View>
+      )}
     </View>
   );
 }
